@@ -57,3 +57,12 @@ class TestNeuralNet(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCodeAI(unittest.TestCase):
+    def test_code_lm_learns(self):
+        from codeai import CharLM, CORPUS
+        vocab = sorted(set(CORPUS))
+        model = CharLM(vocab)
+        h = model.fit(CORPUS, epochs=3, lr=0.05, momentum=0.9, batch_size=32, verbose=False)
+        self.assertLess(h[-1], h[0])
