@@ -21,10 +21,10 @@ def make_spirals(n_per_class=400, noise=0.15, seed=42):
 
 def main():
     random.seed(7)
-    X, Y = make_spirals(n_per_class=400, noise=0.08)
-    model = Sequential.build([2, 24, 24, 2], ["relu", "relu", "softmax"], "cross_entropy")
+    X, Y = make_spirals(n_per_class=400, noise=0.05)
+    model = Sequential.build([2, 32, 32, 2], ["relu", "relu", "softmax"], "cross_entropy")
     print("Training auf Spiralen-Datensatz (800 Proben, 2 Klassen)...")
-    model.fit(X, Y, epochs=200, lr=0.05, momentum=0.9, batch_size=32)
+    model.fit(X, Y, epochs=250, lr=0.05, momentum=0.9, batch_size=32)
     acc = model.accuracy(X, Y)
     print(f"Trainings-Genauigkeit: {acc * 100:.2f}%")
     model.save("spiral_model.json")
