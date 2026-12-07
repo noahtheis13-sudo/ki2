@@ -19,7 +19,8 @@ ki-von-grund-auf/
 ├── demo.py          # Interaktive Demo: Vorhersagen + ASCII-Entscheidungskarte
 ├── codeai.py        # Code-KI: Buchstaben-Sprachmodell (reines Python), generiert Python-Code
 ├── bigcode.py       # Mini-GPT in PyTorch: ~85 Mio. Parameter, lernt Python-Code (GPU empfohlen)
-├── requirements.txt #Abhängigkeiten für bigcode.py (torch)
+├── miniai-rs/       # Rust-Port der MiniAI (ohne externe Crates, ~99% Test-Genauigkeit)
+├── requirements.txt # Abhängigkeiten für bigcode.py (torch)
 └── tests/test_nn.py # XOR-Lernen, Gradientenprüfung, Save/Load, Code-KI
 ```
 
@@ -33,6 +34,10 @@ python3 codeai.py                         # trainiert die Code-KI (reines Python
 pip install -r requirements.txt           # nur für bigcode.py nötig
 python bigcode.py                         # Mini-GPT (~85 Mio. Parameter) trainieren + Code generieren
 python3 -m unittest discover -s tests     # Tests ausführen
+
+# Rust-Version (Cargo installieren, dann):
+cd miniai-rs
+cargo run --release                       # trainiert in Rust, ~99% Test-Genauigkeit
 ```
 
 In der Demo: zwei Zahlen eingeben (z. B. `0.6 0.1`) für eine Vorhersage,
