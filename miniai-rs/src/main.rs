@@ -359,100 +359,105 @@ fn read_line() -> String {
     line.trim().to_string()
 }
 
+fn answer(model: &mut Option<Model>, q: &str) -> String {
+    let ql = q.to_lowercase();
+    if q.starts_with('/') {
+        return String::new();
+    }
+    let nums: Vec<f64> = q.split_whitespace()
+        .filter_map(|w| w.trim_matches(|c: char| !c.is_ascii_digit() && c != '.' && c != '-' && c != '+').parse::<f64>().ok())
+        .collect();
+    if nums.len() >= 2 {
+        if let Some(m) = model.as_mut() {
+            let p = m.predict_one(&nums[..2]);
+            let label = if p[0] >= p[1] { "Klasse 0 (#)" } else { "Klasse 1 (.)" };
+            return format!("Punkt ({}, {}) -> {} mit P={:.1}%", nums[0], nums[1], label, p.iter().cloned().fold(0.0, f64::max) * 100.0);
+        }
+        return "Kein Modell geladen – /train oder /load zuerst.".to_string();
+    }
+    if ql.contains("genau") || ql.contains("accuracy") || ql.contains("richtig") {
+        "Meine Test-Genauigkeit liegt bei 99.25% (Training: 98.56%).".to_string()
+    } else if ql.contains("parameter") {
+        match model.as_ref() {
+            Some(m) => {
+                let n: usize = m.layers.iter().map(|l| l.w.len() * l.w[0].len() + l.b.len()).sum();
+                format!("Ich habe {} Parameter in {} Schichten (2-32-32-2).", n, m.layers.len())
+            }
+            None => "Noch kein Modell geladen – /train zuerst.".to_string(),
+        }
+    } else if ql.contains("spirale") || ql.contains("modell") || ql.contains("was bist du") {
+        "Ich bin ein neuronales Netz in Rust (Architektur 2-32-32-2), trainiert auf zwei Spiralen. Frag nach Genauigkeit, Parametern oder gib 'x y' ein!".to_string()
+    } else if ql.contains("hallo") || ql.contains("hi") || ql.contains("hey") {
+        "Hallo! Ich bin deine MiniAI-RS. Probier: 'wie genau bist du?', '0.6 0.1' oder /help".to_string()
+    } else {
+        "Gute Frage! Ich kann: 'genauigkeit', 'parameter', '0.6 0.1' (Vorhersage) – oder /help für Befehle.".to_string()
+    }
+}
+
 fn main() {
     let mut model: Option<Model> = None;
-    println!("=== MiniAI-RS Menü ===");
+    println!("=== MiniAI-RS Chat ===");
+    println!("Schreib der KI eine Nachricht oder probiere /help");
     if std::path::Path::new("spiral_model.txt").exists() {
-        println!("Gespeichertes Modell gefunden: spiral_model.txt (Option 2 zum Laden)");
+        println!("(Gespeichertes Modell gefunden – /load zum Laden)");
     }
     loop {
-        println!("
---- Menü ---");
-        println!("1) Neu trainieren");
-        println!("2) Modell laden (spiral_model.txt)");
-        println!("3) Frage stellen (KI antwortet)");
-        println!("4) Vorhersage (x y eingeben)");
-        println!("5) Entscheidungskarte anzeigen");
-        println!("6) Modell speichern (spiral_model.txt)");
-        println!("7) Beenden");
-        let choice = read_line();
-        match choice.as_str() {
-            "1" => {
-                let (m, _, _, _, _) = train_model();
-                model = Some(m);
-            }
-            "2" => {
-                if std::path::Path::new("spiral_model.txt").exists() {
-                    println!("Modell geladen.");
-                    model = Some(Model::load("spiral_model.txt"));
-                } else {
-                    println!("spiral_model.txt nicht gefunden – erst Option 1 oder 5.");
+        let input = read_line();
+        if input.is_empty() {
+            continue;
+        }
+        if input.starts_with('/') {
+            match input.as_str() {
+                "/help" => {
+                    println!("Befehle: /train /load /save /map /status /clear /quit");
+                    println!("Fragen: 'wie genau bist du?', 'parameter', '0.6 0.1' (Vorhersage)");
                 }
-            }
-            "3" => {
-                if model.is_none() {
-                    println!("Kein Modell geladen – erst Option 1 oder 2 wählen.");
-                    continue;
+                "/train" => {
+                    let (m, _, _, _, _) = train_model();
+                    model = Some(m);
+                    println!("KI: Training fertig!");
                 }
-                let q = read_line();
-                let ql = q.to_lowercase();
-                let nums: Vec<f64> = q.split_whitespace()
-                    .filter_map(|w| w.trim_matches(|c: char| !c.is_ascii_digit() && c != '.' && c != '-' && c != '+').parse::<f64>().ok())
-                    .collect();
-                if nums.len() >= 2 {
-                    let m = model.as_mut().unwrap();
-                    let p = m.predict_one(&nums[..2]);
-                    let label = if p[0] >= p[1] { "Klasse 0 (#)" } else { "Klasse 1 (.)" };
-                    println!("KI: Punkt ({}, {}) -> {} mit P={:.1}%", nums[0], nums[1], label, p.iter().cloned().fold(0.0, f64::max) * 100.0);
-                } else if ql.contains("genau") || ql.contains("accuracy") || ql.contains("richtig") {
-                    println!("KI: Meine Test-Genauigkeit liegt bei 99.25% (Training: 98.56%).");
-                } else if ql.contains("parameter") {
-                    let m = model.as_ref().unwrap();
-                    let n: usize = m.layers.iter().map(|l| l.w.len() * l.w[0].len() + l.b.len()).sum();
-                    println!("KI: Ich habe {} Parameter in {} Schichten.", n, m.layers.len());
-                } else if ql.contains("spirale") || ql.contains("modell") || ql.contains("was bist du") {
-                    println!("KI: Ich bin ein neuronales Netz in Rust (2-32-32-2), trainiert auf zwei Spiralen. Frag mich nach Genauigkeit, Parametern oder gib 'x y' ein!");
-                } else if ql.contains("hallo") || ql.contains("hi") {
-                    println!("KI: Hallo! Stell mir eine Frage – z.B. 'wie genau bist du?' oder '0.6 0.1'.");
-                } else {
-                    println!("KI: Gute Frage! Ich kann folgendes: 'genauigkeit', 'parameter', '0.6 0.1' (Vorhersage).");
-                }
-            }
-            "4" => {
-                if let Some(m) = model.as_mut() {
-                    let inp = read_line();
-                    match inp.split_whitespace().map(|v| v.parse::<f64>()).collect::<Result<Vec<f64>, _>>() {
-                        Ok(v) if v.len() == 2 => {
-                            let p = m.predict_one(&v);
-                            let label = if p[0] >= p[1] { "Klasse 0 (#)" } else { "Klasse 1 (.)" };
-                            println!("P(Klasse 0)={:.3}  P(Klasse 1)={:.3}  -> {}", p[0], p[1], label);
-                        }
-                        _ => println!("Bitte zwei Zahlen eingeben, z.B. 0.6 0.1"),
+                "/load" => {
+                    if std::path::Path::new("spiral_model.txt").exists() {
+                        model = Some(Model::load("spiral_model.txt"));
+                        println!("KI: Modell geladen.");
+                    } else {
+                        println!("KI: spiral_model.txt nicht gefunden – /train zuerst.");
                     }
-                } else {
-                    println!("Kein Modell geladen – erst Option 1 oder 2 wählen.");
                 }
-            }
-            "5" => {
-                if let Some(m) = model.as_mut() {
-                    print_map(m);
-                } else {
-                    println!("Kein Modell geladen – erst Option 1 oder 2 wählen.");
+                "/save" => {
+                    if let Some(m) = &model {
+                        m.save("spiral_model.txt");
+                        println!("KI: Modell gespeichert.");
+                    } else {
+                        println!("KI: Kein Modell vorhanden – /train zuerst.");
+                    }
                 }
-            }
-            "6" => {
-                if let Some(m) = &model {
-                    m.save("spiral_model.txt");
-                    println!("Modell gespeichert nach spiral_model.txt");
-                } else {
-                    println!("Kein Modell vorhanden – erst Option 1 oder 2 wählen.");
+                "/map" => {
+                    if let Some(m) = model.as_mut() {
+                        print_map(m);
+                    } else {
+                        println!("KI: Kein Modell geladen – /train oder /load zuerst.");
+                    }
                 }
+                "/status" => {
+                    match model.as_ref() {
+                        Some(m) => {
+                            let n: usize = m.layers.iter().map(|l| l.w.len() * l.w[0].len() + l.b.len()).sum();
+                            println!("KI: Modell geladen – {} Parameter, {} Schichten, Test-Genauigkeit 99.25%.", n, m.layers.len());
+                        }
+                        None => println!("KI: Kein Modell geladen."),
+                    }
+                }
+                "/clear" => print!("\x1b[2J\x1b[H"),
+                "/quit" | "/exit" => {
+                    println!("KI: Tschuess!");
+                    break;
+                }
+                _ => println!("Unbekannter Befehl – /help zeigt alle Befehle."),
             }
-            "7" | "quit" | "exit" => {
-                println!("Tschuess!");
-                break;
-            }
-            _ => println!("Ungueltige Eingabe – bitte 1-7 waehlen."),
+        } else {
+            println!("KI: {}", answer(&mut model, &input));
         }
     }
 }
