@@ -394,70 +394,105 @@ fn answer(model: &mut Option<Model>, q: &str) -> String {
     }
 }
 
+const CYAN: &str = "\x1b[36m";
+const GREEN: &str = "\x1b[32m";
+const YELLOW: &str = "\x1b[33m";
+const RED: &str = "\x1b[31m";
+const BOLD: &str = "\x1b[1m";
+const RESET: &str = "\x1b[0m";
+
+fn banner() {
+    println!("{CYAN}{BOLD}");
+    println!(r"  __  __ _       _    ___   ___  ");
+    println!(r" |  \/  (_)_ _  (_)  |_ _| |_ _| ");
+    println!(r" | |\/| | | ' \| |   | |   | |  ");
+    println!(r" |_|  |_|_|_||_|_|  |___| |___| ");
+    println!("{RESET}");
+    println!("{BOLD}MiniAI-RS Chat{RESET} – dein neuronales Netz in Rust (2-32-32-2, ~99% Genauigkeit)");
+    println!("{YELLOW}Tipp /help fuer Befehle oder schreib einfach eine Frage.{RESET}");
+}
+
+fn help_box() {
+    println!("{CYAN}+--------------------------------------+{RESET}");
+    println!("{CYAN}|{RESET} {BOLD}BEFEHLE{RESET}                              {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /train   – Modell neu trainieren     {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /load    – gespeichertes Modell laden {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /save    – Modell speichern           {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /map     – Spiralen-Karte anzeigen    {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /status  – Modell-Infos               {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /clear   – Bildschirm leeren         {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /quit    – Beenden                    {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET} {BOLD}Fragen stellen (freie Texteingabe):{RESET}  {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  'wie genau bist du?'  'parameter'     {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  '0.6 0.1' -> Vorhersage mit Klasse   {CYAN}|{RESET}");
+    println!("{CYAN}+--------------------------------------+{RESET}");
+}
+
 fn main() {
     let mut model: Option<Model> = None;
-    println!("=== MiniAI-RS Chat ===");
-    println!("Schreib der KI eine Nachricht oder probiere /help");
+    banner();
     if std::path::Path::new("spiral_model.txt").exists() {
-        println!("(Gespeichertes Modell gefunden – /load zum Laden)");
+        println!("{YELLOW}(Gespeichertes Modell gefunden – /load zum Laden){RESET}");
     }
     loop {
-        let input = read_line();
+        print!("{BOLD}{GREEN}du ❯ {RESET}");
+        use std::io::Write;
+        std::io::stdout().flush().unwrap();
+        let mut input = String::new();
+        if std::io::stdin().read_line(&mut input).unwrap() == 0 {
+            break;
+        }
+        let input = input.trim().to_string();
         if input.is_empty() {
             continue;
         }
         if input.starts_with('/') {
             match input.as_str() {
-                "/help" => {
-                    println!("Befehle: /train /load /save /map /status /clear /quit");
-                    println!("Fragen: 'wie genau bist du?', 'parameter', '0.6 0.1' (Vorhersage)");
-                }
+                "/help" => help_box(),
                 "/train" => {
                     let (m, _, _, _, _) = train_model();
                     model = Some(m);
-                    println!("KI: Training fertig!");
+                    println!("{GREEN}KI: Training fertig!{RESET}");
                 }
                 "/load" => {
                     if std::path::Path::new("spiral_model.txt").exists() {
                         model = Some(Model::load("spiral_model.txt"));
-                        println!("KI: Modell geladen.");
+                        println!("{GREEN}KI: Modell geladen.{RESET}");
                     } else {
-                        println!("KI: spiral_model.txt nicht gefunden – /train zuerst.");
+                        println!("{RED}KI: spiral_model.txt nicht gefunden – /train zuerst.{RESET}");
                     }
                 }
                 "/save" => {
                     if let Some(m) = &model {
                         m.save("spiral_model.txt");
-                        println!("KI: Modell gespeichert.");
+                        println!("{GREEN}KI: Modell gespeichert.{RESET}");
                     } else {
-                        println!("KI: Kein Modell vorhanden – /train zuerst.");
+                        println!("{RED}KI: Kein Modell vorhanden – /train zuerst.{RESET}");
                     }
                 }
                 "/map" => {
                     if let Some(m) = model.as_mut() {
                         print_map(m);
                     } else {
-                        println!("KI: Kein Modell geladen – /train oder /load zuerst.");
+                        println!("{RED}KI: Kein Modell geladen – /train oder /load zuerst.{RESET}");
                     }
                 }
-                "/status" => {
-                    match model.as_ref() {
-                        Some(m) => {
-                            let n: usize = m.layers.iter().map(|l| l.w.len() * l.w[0].len() + l.b.len()).sum();
-                            println!("KI: Modell geladen – {} Parameter, {} Schichten, Test-Genauigkeit 99.25%.", n, m.layers.len());
-                        }
-                        None => println!("KI: Kein Modell geladen."),
+                "/status" => match model.as_ref() {
+                    Some(m) => {
+                        let n: usize = m.layers.iter().map(|l| l.w.len() * l.w[0].len() + l.b.len()).sum();
+                        println!("{GREEN}KI: {} Parameter, {} Schichten, Test-Genauigkeit 99.25%.{RESET}", n, m.layers.len());
                     }
-                }
+                    None => println!("{RED}KI: Kein Modell geladen.{RESET}"),
+                },
                 "/clear" => print!("\x1b[2J\x1b[H"),
                 "/quit" | "/exit" => {
-                    println!("KI: Tschuess!");
+                    println!("{GREEN}KI: Tschuess!{RESET}");
                     break;
                 }
-                _ => println!("Unbekannter Befehl – /help zeigt alle Befehle."),
+                _ => println!("{RED}Unbekannter Befehl – /help zeigt alle Befehle.{RESET}"),
             }
         } else {
-            println!("KI: {}", answer(&mut model, &input));
+            println!("{CYAN}KI: {RESET}{}", answer(&mut model, &input));
         }
     }
 }
