@@ -17,7 +17,9 @@ ki-von-grund-auf/
 │   └── model.py     # Sequential-Modell: forward, backward, fit, save/load
 ├── train.py         # Trainiert das Netz auf einem Spiralen-Datensatz
 ├── demo.py          # Interaktive Demo: Vorhersagen + ASCII-Entscheidungskarte
-├── codeai.py        # Code-KI: Buchstaben-Sprachmodell, generiert Python-Code
+├── codeai.py        # Code-KI: Buchstaben-Sprachmodell (reines Python), generiert Python-Code
+├── bigcode.py       # Mini-GPT in PyTorch: ~85 Mio. Parameter, lernt Python-Code (GPU empfohlen)
+├── requirements.txt #Abhängigkeiten für bigcode.py (torch)
 └── tests/test_nn.py # XOR-Lernen, Gradientenprüfung, Save/Load, Code-KI
 ```
 
@@ -27,7 +29,9 @@ ki-von-grund-auf/
 cd ki-von-grund-auf
 python3 train.py                          # trainiert und speichert spiral_model.json
 python3 demo.py                           # interaktive Demo
-python3 codeai.py                         # trainiert die Code-KI und generiert Python-Code
+python3 codeai.py                         # trainiert die Code-KI (reines Python) und generiert Code
+pip install -r requirements.txt           # nur für bigcode.py nötig
+python bigcode.py                         # Mini-GPT (~85 Mio. Parameter) trainieren + Code generieren
 python3 -m unittest discover -s tests     # Tests ausführen
 ```
 
@@ -46,6 +50,18 @@ In der Demo: zwei Zahlen eingeben (z. B. `0.6 0.1`) für eine Vorhersage,
 Das Training erreicht auf dem Spiralen-Datensatz ca. **99 % Genauigkeit** (getrennter Test-Datensatz).
 Die Tests prüfen u. a. per numerischer Gradientenprüfung, dass die selbst
 implementierte Backpropagation mathematisch korrekt ist.
+
+## Mini-GPT (großes Modell)
+
+`bigcode.py` ist ein decoder-only Transformer (Architektur echter LLMs) mit ca.
+**85 Millionen Parametern** – trainiert auf Python-Code, generiert eigenen Code.
+Läuft auf CPU (langsam) oder GPU (schnell, `cuda` wird automatisch erkannt):
+
+```bash
+pip install -r requirements.txt
+python bigcode.py                          # Standard: ~85 Mio. Parameter, 2000 Schritte
+python bigcode.py --steps 500 --d-model 384 --layers 6   # kleinere Variante
+```
 
 ## Eigenes Netz bauen
 
