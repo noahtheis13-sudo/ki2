@@ -143,7 +143,7 @@ struct Sgd {
 }
 
 impl Sgd {
-    fn new(lr: f64, momentum: f64, n_layers: usize, dims: &[(usize, usize)]) -> Self {
+    fn new(lr: f64, momentum: f64, _n_layers: usize, dims: &[(usize, usize)]) -> Self {
         Sgd {
             lr,
             momentum,
@@ -181,6 +181,56 @@ impl Model {
             out = layer.forward(&out);
         }
         out
+    }
+
+    fn save(&self, path: &str) {
+        use std::io::Write;
+        let mut s = String::new();
+        s.push_str(&format!("{}\n", self.layers.len()));
+        for layer in &self.layers {
+            let act = match layer.act {
+                Act::Relu => 0,
+                Act::Softmax => 1,
+            };
+            s.push_str(&format!("{} {} {}\n", layer.w.len(), layer.w[0].len(), act));
+            for row in &layer.w {
+                s.push_str(&row.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" "));
+                s.push('\n');
+            }
+            s.push_str(&layer.b.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" "));
+            s.push('\n');
+        }
+        let mut f = std::fs::File::create(path).unwrap();
+        f.write_all(s.as_bytes()).unwrap();
+    }
+
+    fn load(path: &str) -> Self {
+        let content = std::fs::read_to_string(path).unwrap();
+        let mut lines = content.lines();
+        let n_layers: usize = lines.next().unwrap().trim().parse().unwrap();
+        let mut rng = Rng::new(1);
+        let mut layers = Vec::new();
+        for _ in 0..n_layers {
+            let header: Vec<usize> = lines
+                .next()
+                .unwrap()
+                .split_whitespace()
+                .map(|v| v.parse().unwrap())
+                .collect();
+            let (n_in, n_out) = (header[0], header[1]);
+            let act = match header[2] {
+                0 => Act::Relu,
+                _ => Act::Softmax,
+            };
+            let mut layer = Dense::new(&mut rng, n_in, n_out, act);
+            for i in 0..n_in {
+                let vals: Vec<f64> = lines.next().unwrap().split_whitespace().map(|v| v.parse().unwrap()).collect();
+                layer.w[i] = vals;
+            }
+            layer.b = lines.next().unwrap().split_whitespace().map(|v| v.parse().unwrap()).collect();
+            layers.push(layer);
+        }
+        Model { layers }
     }
 
     fn predict_one(&mut self, x: &[f64]) -> Vec<f64> {
@@ -282,6 +332,34 @@ fn main() {
     }
     println!("Trainings-Genauigkeit: {:.2}%", model.accuracy(&xtr, &ytr) * 100.0);
     println!("Test-Genauigkeit:      {:.2}%", model.accuracy(&xte, &yte) * 100.0);
+    model.save("spiral_model.txt");
+    println!("Modell gespeichert nach spiral_model.txt");
+
+    println!("\n--- Interaktive Demo: 'x y' eingeben (z.B. 0.6 0.1), 'quit' zum Beenden ---");
+    let stdin = std::io::stdin();
+    loop {
+        print!("> ");
+        use std::io::Write;
+        std::io::stdout().flush().unwrap();
+        let mut line = String::new();
+        if stdin.read_line(&mut line).unwrap() == 0 {
+            break;
+        }
+        let line = line.trim();
+        if line == "quit" || line.is_empty() {
+            break;
+        }
+        let parts: Vec<f64> = match line.split_whitespace().map(|v| v.parse::<f64>()).collect::<Result<Vec<f64>, _>>() {
+            Ok(v) if v.len() == 2 => v,
+            _ => {
+                println!("Bitte zwei Zahlen eingeben, z.B. 0.6 0.1");
+                continue;
+            }
+        };
+        let p = model.predict_one(&parts);
+        let label = if p[0] >= p[1] { "Klasse 0 (#)" } else { "Klasse 1 (.)" };
+        println!("P(Klasse 0)={:.3}  P(Klasse 1)={:.3}  -> {}", p[0], p[1], label);
+    }
 
     println!("\n--- Entscheidungskarte (# = Klasse 0, . = Klasse 1) ---");
     let (w, h) = (41, 21);
@@ -294,5 +372,30 @@ fn main() {
             line.push(if p[0] >= p[1] { '#' } else { '.' });
         }
         println!("{}", line);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_load_roundtrip() {
+        let mut rng = Rng::new(3);
+        let mut model = Model {
+            layers: vec![
+                Dense::new(&mut rng, 2, 4, Act::Relu),
+                Dense::new(&mut rng, 4, 2, Act::Softmax),
+            ],
+        };
+        let x = vec![0.5, -0.5];
+        let before = model.predict_one(&x);
+        model.save("/tmp/rs_model_test.txt");
+        let loaded = Model::load("/tmp/rs_model_test.txt");
+        let mut loaded = loaded;
+        let after = loaded.predict_one(&x);
+        for (a, b) in before.iter().zip(&after) {
+            assert!((a - b).abs() < 1e-9);
+        }
     }
 }
