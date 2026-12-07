@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+spiral_model.json
+test_model_tmp.json

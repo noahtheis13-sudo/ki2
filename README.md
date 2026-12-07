@@ -1,0 +1,57 @@
+# MiniAI – eine KI von Grund auf
+
+Ein komplettes neuronales Netz, implementiert **ohne jegliche externe Bibliotheken** –
+nur reines Python (Standardbibliothek). Enthalten sind alle Bausteine einer modernen KI:
+Schichten, Aktivierungsfunktionen, Verlustfunktionen, Backpropagation und SGD-Optimierer
+mit Momentum.
+
+## Projektstruktur
+
+```
+ki-von-grund-auf/
+├── miniai/
+│   ├── matrix.py    # Matrix-Operationen (Multiplikation, Transponieren, ...)
+│   ├── layers.py    # Dense-Schicht + Aktivierungen (ReLU, Sigmoid, Tanh, Softmax)
+│   ├── losses.py    # MSE und Kreuzentropie samt Gradienten
+│   ├── optim.py     # SGD mit optionalem Momentum
+│   └── model.py     # Sequential-Modell: forward, backward, fit, save/load
+├── train.py         # Trainiert das Netz auf einem Spiralen-Datensatz
+├── demo.py          # Interaktive Demo: Vorhersagen + ASCII-Entscheidungskarte
+└── tests/test_nn.py # XOR-Lernen, numerische Gradientenprüfung, Save/Load
+```
+
+## Schnellstart
+
+```bash
+cd ki-von-grund-auf
+python3 train.py                          # trainiert und speichert spiral_model.json
+python3 demo.py                           # interaktive Demo
+python3 -m unittest discover -s tests     # Tests ausführen
+```
+
+In der Demo: zwei Zahlen eingeben (z. B. `0.6 0.1`) für eine Vorhersage,
+`plot` für die ASCII-Karte der gelernten Entscheidungsgrenze, `quit` zum Beenden.
+
+## Wie es funktioniert
+
+1. **Vorwärts:** Jeder Dense-Layer berechnet `z = x·W + b` und wendet die
+   Aktivierungsfunktion an.
+2. **Verlust:** Kreuzentropie vergleicht Vorhersage (Softmax) mit dem Ziel.
+3. **Rückwärts (Backpropagation):** Kettenregel rückwärts durch alle Schichten;
+   jede Schicht berechnet Gradienten für `W`, `b` und die Eingabe.
+4. **Optimierung:** SGD mit Momentum aktualisiert die Gewichte.
+
+Das Training erreicht auf dem Spiralen-Datensatz ca. **97 % Genauigkeit**.
+Die Tests prüfen u. a. per numerischer Gradientenprüfung, dass die selbst
+implementierte Backpropagation mathematisch korrekt ist.
+
+## Eigenes Netz bauen
+
+```python
+from miniai import Sequential
+
+model = Sequential.build([2, 24, 24, 2], ["relu", "relu", "softmax"], "cross_entropy")
+model.fit(X, Y, epochs=200, lr=0.05, momentum=0.9, batch_size=32)
+print(model.predict_one([0.6, 0.1]))   # Wahrscheinlichkeiten pro Klasse
+model.save("mein_modell.json")
+```
