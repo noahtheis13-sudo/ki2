@@ -267,7 +267,7 @@ fn make_spirals(n_per_class: usize, noise: f64, seed: u64) -> (Vec<Vec<f64>>, Ve
     (xs, ys)
 }
 
-fn main() {
+fn train_model() -> (Model, Vec<Vec<f64>>, Vec<Vec<f64>>, Vec<Vec<f64>>, Vec<Vec<f64>>) {
     let mut rng = Rng::new(7);
     let (xs, ys) = make_spirals(1000, 0.03, 42);
     let n = xs.len();
@@ -332,36 +332,11 @@ fn main() {
     }
     println!("Trainings-Genauigkeit: {:.2}%", model.accuracy(&xtr, &ytr) * 100.0);
     println!("Test-Genauigkeit:      {:.2}%", model.accuracy(&xte, &yte) * 100.0);
-    model.save("spiral_model.txt");
-    println!("Modell gespeichert nach spiral_model.txt");
+    (model, xtr, ytr, xte, yte)
+}
 
-    println!("\n--- Interaktive Demo: 'x y' eingeben (z.B. 0.6 0.1), 'quit' zum Beenden ---");
-    let stdin = std::io::stdin();
-    loop {
-        print!("> ");
-        use std::io::Write;
-        std::io::stdout().flush().unwrap();
-        let mut line = String::new();
-        if stdin.read_line(&mut line).unwrap() == 0 {
-            break;
-        }
-        let line = line.trim();
-        if line == "quit" || line.is_empty() {
-            break;
-        }
-        let parts: Vec<f64> = match line.split_whitespace().map(|v| v.parse::<f64>()).collect::<Result<Vec<f64>, _>>() {
-            Ok(v) if v.len() == 2 => v,
-            _ => {
-                println!("Bitte zwei Zahlen eingeben, z.B. 0.6 0.1");
-                continue;
-            }
-        };
-        let p = model.predict_one(&parts);
-        let label = if p[0] >= p[1] { "Klasse 0 (#)" } else { "Klasse 1 (.)" };
-        println!("P(Klasse 0)={:.3}  P(Klasse 1)={:.3}  -> {}", p[0], p[1], label);
-    }
-
-    println!("\n--- Entscheidungskarte (# = Klasse 0, . = Klasse 1) ---");
+fn print_map(model: &mut Model) {
+    println!("--- Entscheidungskarte (# = Klasse 0, . = Klasse 1) ---");
     let (w, h) = (41, 21);
     for row in 0..h {
         let y = 1.2 - 2.4 * row as f64 / (h - 1) as f64;
@@ -372,6 +347,83 @@ fn main() {
             line.push(if p[0] >= p[1] { '#' } else { '.' });
         }
         println!("{}", line);
+    }
+}
+
+fn read_line() -> String {
+    use std::io::Write;
+    print!("> ");
+    std::io::stdout().flush().unwrap();
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line).unwrap();
+    line.trim().to_string()
+}
+
+fn main() {
+    let mut model: Option<Model> = None;
+    println!("=== MiniAI-RS Menü ===");
+    if std::path::Path::new("spiral_model.txt").exists() {
+        println!("Gespeichertes Modell gefunden: spiral_model.txt (Option 2 zum Laden)");
+    }
+    loop {
+        println!("
+--- Menü ---");
+        println!("1) Neu trainieren");
+        println!("2) Modell laden (spiral_model.txt)");
+        println!("3) Vorhersage (x y eingeben)");
+        println!("4) Entscheidungskarte anzeigen");
+        println!("5) Modell speichern (spiral_model.txt)");
+        println!("6) Beenden");
+        let choice = read_line();
+        match choice.as_str() {
+            "1" => {
+                let (m, _, _, _, _) = train_model();
+                model = Some(m);
+            }
+            "2" => {
+                if std::path::Path::new("spiral_model.txt").exists() {
+                    println!("Modell geladen.");
+                    model = Some(Model::load("spiral_model.txt"));
+                } else {
+                    println!("spiral_model.txt nicht gefunden – erst Option 1 oder 5.");
+                }
+            }
+            "3" => {
+                if let Some(m) = model.as_mut() {
+                    let inp = read_line();
+                    match inp.split_whitespace().map(|v| v.parse::<f64>()).collect::<Result<Vec<f64>, _>>() {
+                        Ok(v) if v.len() == 2 => {
+                            let p = m.predict_one(&v);
+                            let label = if p[0] >= p[1] { "Klasse 0 (#)" } else { "Klasse 1 (.)" };
+                            println!("P(Klasse 0)={:.3}  P(Klasse 1)={:.3}  -> {}", p[0], p[1], label);
+                        }
+                        _ => println!("Bitte zwei Zahlen eingeben, z.B. 0.6 0.1"),
+                    }
+                } else {
+                    println!("Kein Modell geladen – erst Option 1 oder 2 wählen.");
+                }
+            }
+            "4" => {
+                if let Some(m) = model.as_mut() {
+                    print_map(m);
+                } else {
+                    println!("Kein Modell geladen – erst Option 1 oder 2 wählen.");
+                }
+            }
+            "5" => {
+                if let Some(m) = &model {
+                    m.save("spiral_model.txt");
+                    println!("Modell gespeichert nach spiral_model.txt");
+                } else {
+                    println!("Kein Modell vorhanden – erst Option 1 oder 2 wählen.");
+                }
+            }
+            "6" | "quit" | "exit" => {
+                println!("Tschuess!");
+                break;
+            }
+            _ => println!("Ungueltige Eingabe – bitte 1-6 waehlen."),
+        }
     }
 }
 
