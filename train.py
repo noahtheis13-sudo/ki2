@@ -4,7 +4,7 @@ import random
 from miniai import Sequential
 
 
-def make_spirals(n_per_class=400, noise=0.15, seed=42):
+def make_spirals(n_per_class=1000, noise=0.03, seed=42):
     rng = random.Random(seed)
     X, Y = [], []
     for cls in range(2):
@@ -21,12 +21,19 @@ def make_spirals(n_per_class=400, noise=0.15, seed=42):
 
 def main():
     random.seed(7)
-    X, Y = make_spirals(n_per_class=400, noise=0.05)
+    X, Y = make_spirals(n_per_class=1000, noise=0.03)
+    idx = list(range(len(X)))
+    random.shuffle(idx)
+    split = int(0.8 * len(X))
+    Xtr = [X[i] for i in idx[:split]]
+    Ytr = [Y[i] for i in idx[:split]]
+    Xte = [X[i] for i in idx[split:]]
+    Yte = [Y[i] for i in idx[split:]]
     model = Sequential.build([2, 32, 32, 2], ["relu", "relu", "softmax"], "cross_entropy")
-    print("Training auf Spiralen-Datensatz (800 Proben, 2 Klassen)...")
-    model.fit(X, Y, epochs=250, lr=0.05, momentum=0.9, batch_size=32)
-    acc = model.accuracy(X, Y)
-    print(f"Trainings-Genauigkeit: {acc * 100:.2f}%")
+    print(f"Training auf Spiralen-Datensatz ({len(Xtr)} Trainings-, {len(Xte)} Testproben, 2 Klassen)...")
+    model.fit(Xtr, Ytr, epochs=300, lr=0.05, momentum=0.9, batch_size=32)
+    print(f"Trainings-Genauigkeit: {model.accuracy(Xtr, Ytr) * 100:.2f}%")
+    print(f"Test-Genauigkeit:      {model.accuracy(Xte, Yte) * 100:.2f}%")
     model.save("spiral_model.json")
     print("Modell gespeichert nach spiral_model.json")
 

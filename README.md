@@ -41,7 +41,7 @@ In der Demo: zwei Zahlen eingeben (z. B. `0.6 0.1`) für eine Vorhersage,
    jede Schicht berechnet Gradienten für `W`, `b` und die Eingabe.
 4. **Optimierung:** SGD mit Momentum aktualisiert die Gewichte.
 
-Das Training erreicht auf dem Spiralen-Datensatz ca. **97 % Genauigkeit**.
+Das Training erreicht auf dem Spiralen-Datensatz ca. **99 % Genauigkeit** (getrennter Test-Datensatz).
 Die Tests prüfen u. a. per numerischer Gradientenprüfung, dass die selbst
 implementierte Backpropagation mathematisch korrekt ist.
 
@@ -50,8 +50,8 @@ implementierte Backpropagation mathematisch korrekt ist.
 ```python
 from miniai import Sequential
 
-model = Sequential.build([2, 24, 24, 2], ["relu", "relu", "softmax"], "cross_entropy")
-model.fit(X, Y, epochs=200, lr=0.05, momentum=0.9, batch_size=32)
+model = Sequential.build([2, 32, 32, 2], ["relu", "relu", "softmax"], "cross_entropy")
+model.fit(X, Y, epochs=300, lr=0.05, momentum=0.9, batch_size=32)
 print(model.predict_one([0.6, 0.1]))   # Wahrscheinlichkeiten pro Klasse
 model.save("mein_modell.json")
 ```
