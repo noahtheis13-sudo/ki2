@@ -1,3 +1,5 @@
+mod codegen;
+
 use std::f64::consts::PI;
 
 struct Rng(u64);
@@ -389,8 +391,10 @@ fn answer(model: &mut Option<Model>, q: &str) -> String {
         "Ich bin ein neuronales Netz in Rust (Architektur 2-32-32-2), trainiert auf zwei Spiralen. Frag nach Genauigkeit, Parametern oder gib 'x y' ein!".to_string()
     } else if ql.contains("hallo") || ql.contains("hi") || ql.contains("hey") {
         "Hallo! Ich bin deine MiniAI-RS. Probier: 'wie genau bist du?', '0.6 0.1' oder /help".to_string()
+    } else if ql.contains("code") || ql.contains("schreib") {
+        "Zum Coden bitte /code <prompt> benutzen – z.B. /code def fibonacci(n):".to_string()
     } else {
-        "Gute Frage! Ich kann: 'genauigkeit', 'parameter', '0.6 0.1' (Vorhersage) – oder /help für Befehle.".to_string()
+        "Gute Frage! Ich kann: 'genauigkeit', 'parameter', '0.6 0.1' (Vorhersage), /code <prompt> – oder /help.".to_string()
     }
 }
 
@@ -430,6 +434,7 @@ fn help_box() {
 
 fn main() {
     let mut model: Option<Model> = None;
+    let mut codegen: Option<codegen::CharLM> = None;
     banner();
     if std::path::Path::new("spiral_model.txt").exists() {
         println!("{YELLOW}(Gespeichertes Modell gefunden – /load zum Laden){RESET}");
@@ -447,7 +452,23 @@ fn main() {
             continue;
         }
         if input.starts_with('/') {
-            match input.as_str() {
+            let cmd = input.split_whitespace().next().unwrap_or("").to_string();
+            match cmd.as_str() {
+                "/code" => {
+                    let prompt = input[5..].trim().to_string();
+                    let prompt = if prompt.is_empty() { "def ".to_string() } else { prompt };
+                    if codegen.is_none() {
+                        println!("{YELLOW}KI: Ich lerne gerade Python-Code ({} Zeichen Korpus)...{RESET}", codegen::CORPUS.len());
+                        let mut lm = codegen::CharLM::new(1);
+                        lm.train(6, 0.05, 0.9, 32, false);
+                        println!("{GREEN}KI: Code-Modell fertig ({} Parameter).{RESET}", lm.n_params());
+                        codegen = Some(lm);
+                    }
+                    let lm = codegen.as_mut().unwrap();
+                    let out = lm.generate(&prompt, 250, 0.7, 7);
+                    println!("{CYAN}KI: Hier ist mein Code:{RESET}");
+                    println!("{}", out);
+                }
                 "/help" => help_box(),
                 "/train" => {
                     let (m, _, _, _, _) = train_model();
