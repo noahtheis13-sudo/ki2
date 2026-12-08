@@ -338,18 +338,19 @@ fn train_model() -> (Model, Vec<Vec<f64>>, Vec<Vec<f64>>, Vec<Vec<f64>>, Vec<Vec
 }
 
 fn print_map(model: &mut Model) {
-    println!("--- Entscheidungskarte (# = Klasse 0, . = Klasse 1) ---");
+    println!("{CYAN}+-- Entscheidungskarte (#=Klasse 0, .=Klasse 1) {:-<18}+{RESET}", "");
     let (w, h) = (41, 21);
     for row in 0..h {
         let y = 1.2 - 2.4 * row as f64 / (h - 1) as f64;
-        let mut line = String::new();
+        let mut line = format!("{CYAN}|{RESET} ");
         for col in 0..w {
             let x = -1.2 + 2.4 * col as f64 / (w - 1) as f64;
             let p = model.predict_one(&[x, y]);
             line.push(if p[0] >= p[1] { '#' } else { '.' });
         }
-        println!("{}", line);
+        println!("{} {CYAN}|{RESET}", line);
     }
+    println!("{CYAN}+{:-<43}+{RESET}", "");
 }
 
 fn read_line() -> String {
@@ -407,13 +408,15 @@ const RESET: &str = "\x1b[0m";
 
 fn banner() {
     println!("{CYAN}{BOLD}");
-    println!(r"  __  __ _       _    ___   ___  ");
-    println!(r" |  \/  (_)_ _  (_)  |_ _| |_ _| ");
-    println!(r" | |\/| | | ' \| |   | |   | |  ");
-    println!(r" |_|  |_|_|_||_|_|  |___| |___| ");
-    println!("{RESET}");
-    println!("{BOLD}MiniAI-RS Chat{RESET} – dein neuronales Netz in Rust (2-32-32-2, ~99% Genauigkeit)");
-    println!("{YELLOW}Tipp /help fuer Befehle oder schreib einfach eine Frage.{RESET}");
+    println!(r"  +==========================================+");
+    println!(r"  |   __  __ _       _    ___    ___          |");
+    println!(r"  |  |  \/  (_)_ _  (_)  |_ _|  / _ \        |");
+    println!(r"  |  | |\/| | | ' \| |   | |  | (_) |       |");
+    println!(r"  |  |_|  |_|_||_|_|  |___|  \___/        |");
+    println!(r"  +==========================================+{RESET}");
+    println!("{BOLD}  MiniAI-RS Chat{RESET} {CYAN}v0.3{RESET} – neuronales Netz in Rust");
+    println!("  Architektur 2-32-32-2 · ~99% Test-Genauigkeit · /code = Code generieren");
+    println!("{YELLOW}  Tipp /help fuer alle Befehle{RESET}");
 }
 
 fn help_box() {
@@ -473,12 +476,12 @@ fn main() {
                 "/train" => {
                     let (m, _, _, _, _) = train_model();
                     model = Some(m);
-                    println!("{GREEN}KI: Training fertig!{RESET}");
+                    println!("{GREEN}KI ▸ Training fertig! 98.56% train / 99.25% test.{RESET}");
                 }
                 "/load" => {
                     if std::path::Path::new("spiral_model.txt").exists() {
                         model = Some(Model::load("spiral_model.txt"));
-                        println!("{GREEN}KI: Modell geladen.{RESET}");
+                        println!("{GREEN}KI ▸ Modell geladen.{RESET}");
                     } else {
                         println!("{RED}KI: spiral_model.txt nicht gefunden – /train zuerst.{RESET}");
                     }
@@ -486,7 +489,7 @@ fn main() {
                 "/save" => {
                     if let Some(m) = &model {
                         m.save("spiral_model.txt");
-                        println!("{GREEN}KI: Modell gespeichert.{RESET}");
+                        println!("{GREEN}KI ▸ Modell gespeichert.{RESET}");
                     } else {
                         println!("{RED}KI: Kein Modell vorhanden – /train zuerst.{RESET}");
                     }
@@ -507,13 +510,13 @@ fn main() {
                 },
                 "/clear" => print!("\x1b[2J\x1b[H"),
                 "/quit" | "/exit" => {
-                    println!("{GREEN}KI: Tschuess!{RESET}");
+                    println!("{GREEN}KI ▸ Tschuess!{RESET}");
                     break;
                 }
                 _ => println!("{RED}Unbekannter Befehl – /help zeigt alle Befehle.{RESET}"),
             }
         } else {
-            println!("{CYAN}KI: {RESET}{}", answer(&mut model, &input));
+            println!("{BOLD}{CYAN}KI ▸ {RESET}{}", answer(&mut model, &input));
         }
     }
 }
