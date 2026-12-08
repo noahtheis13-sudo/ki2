@@ -414,7 +414,7 @@ fn banner() {
     println!(r"  |  | |\/| | | ' \| |   | |  | (_) |       |");
     println!(r"  |  |_|  |_|_||_|_|  |___|  \___/        |");
     println!(r"  +==========================================+{RESET}");
-    println!("{BOLD}  MiniAI-RS Chat{RESET} {CYAN}v0.3{RESET} – neuronales Netz in Rust");
+    println!("{BOLD}  MiniAI-RS Chat{RESET} {CYAN}v0.4{RESET} – neuronales Netz in Rust");
     println!("  Architektur 2-32-32-2 · ~99% Test-Genauigkeit · /code = Code generieren");
     println!("{YELLOW}  Tipp /help fuer alle Befehle{RESET}");
 }
@@ -437,10 +437,40 @@ fn help_box() {
     println!("{CYAN}+--------------------------------------+{RESET}");
 }
 
+fn big_menu(model: &Option<Model>) {
+    let loaded = model.is_some();
+    let params = model.as_ref().map(|m| m.layers.iter().map(|l| l.w.len() * l.w[0].len() + l.b.len()).sum::<usize>()).unwrap_or(0);
+    println!("{CYAN}{BOLD}");
+    println!(r"  +========================================================+");
+    println!(r"  |                                                        |");
+    println!(r"  |   MiniAI-RS Chat v0.4                                  |");
+    println!(r"  |                                                        |");
+    println!(r"  +========================================================+{RESET}");
+    println!("{BOLD}  [MODELL]{RESET}  MiniAI-RS {} – {} Parameter, 2-32-32-2, 99.25% test",
+        if loaded { "geladen" } else { "nicht geladen" }, params);
+    println!("{BOLD}  [BEFEHLE]{RESET}");
+    println!("    /train   lokal trainieren      /map     Spiralen-Karte");
+    println!("    /load    Modell laden          /save    Modell speichern");
+    println!("    /code <prompt>  Code generieren   /status  Infos");
+    println!("    /models  Ollama-Modelle listen   /use <name>  Ollama starten");
+    println!("    /menu    dieses Menue   /clear   Bildschirm leeren   /quit");
+    println!("{BOLD}  [FRAGEN]{RESET}  z.B. 'wie genau bist du?'  oder  '0.6 0.1'");
+    match std::process::Command::new("ollama").arg("list").output() {
+        Ok(out) if out.status.success() => {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let models: Vec<&str> = text.lines().skip(1).filter(|l| !l.trim().is_empty()).collect();
+            println!("{BOLD}  [OLLAMA]{RESET}  {} Modell(e) installiert: {}", models.len(), models.iter().map(|l| l.split_whitespace().next().unwrap_or("")).collect::<Vec<_>>().join(", "));
+        }
+        _ => println!("{BOLD}  [OLLAMA]{RESET}  nicht installiert (ollama.com)"),
+    }
+    println!("{YELLOW}  Schreib einfach los – ohne / ist es eine Frage an die KI.{RESET}");
+}
+
 fn main() {
     let mut model: Option<Model> = None;
     let mut codegen: Option<codegen::CharLM> = None;
     banner();
+    big_menu(&model);
     if std::path::Path::new("spiral_model.txt").exists() {
         println!("{YELLOW}(Gespeichertes Modell gefunden – /load zum Laden){RESET}");
     }
@@ -506,7 +536,7 @@ fn main() {
                         }
                     }
                 }
-                "/help" => help_box(),
+                "/help" | "/menu" => { big_menu(&model); help_box(); },
                 "/train" => {
                     let (m, _, _, _, _) = train_model();
                     model = Some(m);
