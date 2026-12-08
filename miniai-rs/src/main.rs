@@ -427,6 +427,8 @@ fn help_box() {
     println!("{CYAN}|{RESET}  /save    – Modell speichern           {CYAN}|{RESET}");
     println!("{CYAN}|{RESET}  /map     – Spiralen-Karte anzeigen    {CYAN}|{RESET}");
     println!("{CYAN}|{RESET}  /status  – Modell-Infos               {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /models  – Ollama-Modelle auflisten   {CYAN}|{RESET}");
+    println!("{CYAN}|{RESET}  /use <name> – Ollama-Modell starten   {CYAN}|{RESET}");
     println!("{CYAN}|{RESET}  /clear   – Bildschirm leeren         {CYAN}|{RESET}");
     println!("{CYAN}|{RESET}  /quit    – Beenden                    {CYAN}|{RESET}");
     println!("{CYAN}|{RESET} {BOLD}Fragen stellen (freie Texteingabe):{RESET}  {CYAN}|{RESET}");
@@ -471,6 +473,38 @@ fn main() {
                     let out = lm.generate(&prompt, 250, 0.7, 7);
                     println!("{CYAN}KI: Hier ist mein Code:{RESET}");
                     println!("{}", out);
+                }
+                "/models" => {
+                    match std::process::Command::new("ollama").arg("list").output() {
+                        Ok(out) if out.status.success() => {
+                            let text = String::from_utf8_lossy(&out.stdout);
+                            println!("{CYAN}+-- Verfuegbare Ollama-Modelle {:-<20}+{RESET}", "");
+                            for line in text.lines().skip(1) {
+                                if !line.trim().is_empty() {
+                                    println!("{CYAN}|{RESET}  {}", line);
+                                }
+                            }
+                            println!("{CYAN}+{:-<48}+{RESET}", "");
+                            println!("{YELLOW}  Mit /use <name> starten, z.B. /use qwen2.5-coder:14b{RESET}");
+                        }
+                        _ => println!("{RED}KI ▸ Ollama nicht gefunden – installiere es von ollama.com{RESET}"),
+                    }
+                }
+                "/use" => {
+                    let name = input[4..].trim().to_string();
+                    if name.is_empty() {
+                        println!("{YELLOW}  Bitte Modellname angeben, z.B. /use qwen2.5-coder:14b – siehe /models{RESET}");
+                    } else {
+                        println!("{CYAN}KI ▸ Starte Ollama-Modell '{}' – Beenden mit /quit oder Strg+D{RESET}", name);
+                        let status = std::process::Command::new("ollama")
+                            .args(["run", &name])
+                            .status();
+                        match status {
+                            Ok(s) if s.success() => println!("{GREEN}KI ▸ Ollama beendet.{RESET}"),
+                            Ok(_) => println!("{RED}KI ▸ Ollama wurde mit Fehler beendet.{RESET}"),
+                            Err(_) => println!("{RED}KI ▸ Ollama nicht installiert (ollama.com).{RESET}"),
+                        }
+                    }
                 }
                 "/help" => help_box(),
                 "/train" => {
